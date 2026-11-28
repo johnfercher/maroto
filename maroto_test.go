@@ -1,6 +1,8 @@
 package maroto_test
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -21,6 +23,7 @@ import (
 
 	"github.com/johnfercher/maroto/v2"
 
+	"github.com/pdfcpu/pdfcpu/pkg/api"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -281,6 +284,62 @@ func TestMaroto_AddPages(t *testing.T) {
 
 // nolint:paralleltest // generate cannot be tested in parallel
 func TestMaroto_Generate(t *testing.T) {
+	t.Run("when rows fill a page exactly, should generate one page", func(t *testing.T) {
+		// Arrange
+		sut := maroto.New(config.NewBuilder().
+			WithDimensions(100, 24).
+			WithTopMargin(10).
+			WithBottomMargin(0).
+			Build())
+
+		// Act
+		for range 5 {
+			sut.AddRow(2.8, col.New(12))
+		}
+
+		// Assert
+		doc, err := sut.Generate()
+		assert.Nil(t, err)
+		assert.Equal(t, 1, pageCount(t, doc))
+	})
+	t.Run("when rows fill many pages exactly, should generate one page for each", func(t *testing.T) {
+		// Arrange
+		sut := maroto.New(config.NewBuilder().
+			WithDimensions(100, 24).
+			WithTopMargin(10).
+			WithBottomMargin(0).
+			WithPageNumber().
+			Build())
+
+		// Act
+		for range 15 {
+			sut.AddRow(2.8, col.New(12))
+		}
+
+		// Assert
+		doc, err := sut.Generate()
+		assert.Nil(t, err)
+		assert.Equal(t, 3, pageCount(t, doc))
+	})
+	t.Run("when a row does not fit on a full page, should generate the next page", func(t *testing.T) {
+		// Arrange
+		sut := maroto.New(config.NewBuilder().
+			WithDimensions(100, 24).
+			WithTopMargin(10).
+			WithBottomMargin(0).
+			Build())
+
+		// Act
+		for range 5 {
+			sut.AddRow(2.8, col.New(12))
+		}
+		sut.AddRow(0.001, col.New(12))
+
+		// Assert
+		doc, err := sut.Generate()
+		assert.Nil(t, err)
+		assert.Equal(t, 2, pageCount(t, doc))
+	})
 	t.Run("when one row is sent, should generate one row", func(t *testing.T) {
 		// Arrange
 		sut := maroto.New()
@@ -626,4 +685,14 @@ func TestMaroto_RegisterFooter(t *testing.T) {
 		_, err = m.Generate()
 		assert.NoError(t, err)
 	})
+}
+
+// pageCount returns the number of pages of the generated PDF.
+func pageCount(t *testing.T, doc core.Document) int {
+	t.Helper()
+
+	count, err := api.PageCount(context.Background(), bytes.NewReader(doc.GetBytes()), nil)
+	assert.Nil(t, err)
+
+	return count
 }
