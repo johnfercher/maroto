@@ -14,6 +14,12 @@ import (
 	"github.com/johnfercher/maroto/v2/pkg/core/entity"
 )
 
+// pageBreakSlack moves gofpdf's page break trigger this many millimetres past the end of the
+// useful area. Maroto fills every page to its exact height and counts on gofpdf to break the page
+// at the next row. Without the slack, float rounding can put the last row of a full page past the
+// trigger, which adds a page maroto did not plan and shifts every page number after it.
+const pageBreakSlack = 0.0001
+
 // Dependencies is the dependencies provider for gofpdf.
 type Dependencies struct {
 	Fpdf       gofpdfwrapper.Fpdf
@@ -59,7 +65,7 @@ func (b *builder) Build(cfg *entity.Config, cache cache.Cache) *Dependencies {
 	if cfg.DisableAutoPageBreak {
 		fpdf.SetAutoPageBreak(false, 0)
 	} else {
-		fpdf.SetAutoPageBreak(true, cfg.Margins.Bottom)
+		fpdf.SetAutoPageBreak(true, cfg.Margins.Bottom-pageBreakSlack)
 	}
 
 	fpdf.SetMargins(cfg.Margins.Left, cfg.Margins.Top, cfg.Margins.Right)
