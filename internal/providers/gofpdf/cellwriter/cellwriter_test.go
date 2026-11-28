@@ -6,6 +6,7 @@ import (
 
 	"github.com/johnfercher/maroto/v2/internal/fixture"
 	"github.com/johnfercher/maroto/v2/mocks"
+	"github.com/johnfercher/maroto/v2/pkg/consts/border"
 	"github.com/johnfercher/maroto/v2/pkg/core/entity"
 
 	"github.com/johnfercher/maroto/v2/internal/providers/gofpdf/cellwriter"
@@ -51,7 +52,7 @@ func TestCellWriter_Apply(t *testing.T) {
 		width := 100.0
 		height := 200.0
 		fpdf := mocks.NewFpdf(t)
-		fpdf.EXPECT().CellFormat(width, height, "", "LTRB", 0, "C", false, 0, "")
+		fpdf.EXPECT().CellFormat(width, height, "", "1", 0, "C", false, 0, "")
 
 		sut := cellwriter.NewCellWriter(fpdf)
 
@@ -79,6 +80,44 @@ func TestCellWriter_Apply(t *testing.T) {
 		// Assert
 		fpdf.AssertNumberOfCalls(t, "CellFormat", 1)
 	})
+	t.Run("when the border is full, should ask for one closed rectangle", func(t *testing.T) {
+		t.Parallel()
+		// Arrange
+		config := &entity.Config{}
+		prop := fixture.CellProp()
+		prop.BorderType = border.Full
+		width := 100.0
+		height := 200.0
+		fpdf := mocks.NewFpdf(t)
+		fpdf.EXPECT().CellFormat(width, height, "", "1", 0, "C", true, 0, "")
+
+		sut := cellwriter.NewCellWriter(fpdf)
+
+		// Act
+		sut.Apply(width, height, config, &prop)
+
+		// Assert
+		fpdf.AssertNumberOfCalls(t, "CellFormat", 1)
+	})
+	t.Run("when the border has some sides, should name each side", func(t *testing.T) {
+		t.Parallel()
+		// Arrange
+		config := &entity.Config{}
+		prop := fixture.CellProp()
+		prop.BorderType = border.Left | border.Top | border.Right
+		width := 100.0
+		height := 200.0
+		fpdf := mocks.NewFpdf(t)
+		fpdf.EXPECT().CellFormat(width, height, "", "LTR", 0, "C", true, 0, "")
+
+		sut := cellwriter.NewCellWriter(fpdf)
+
+		// Act
+		sut.Apply(width, height, config, &prop)
+
+		// Assert
+		fpdf.AssertNumberOfCalls(t, "CellFormat", 1)
+	})
 	t.Run("when has prop with debug, should call cellformat correctly", func(t *testing.T) {
 		t.Parallel()
 		// Arrange
@@ -89,7 +128,7 @@ func TestCellWriter_Apply(t *testing.T) {
 		width := 100.0
 		height := 200.0
 		fpdf := mocks.NewFpdf(t)
-		fpdf.EXPECT().CellFormat(width, height, "", "LTRB", 0, "C", true, 0, "")
+		fpdf.EXPECT().CellFormat(width, height, "", "1", 0, "C", true, 0, "")
 
 		sut := cellwriter.NewCellWriter(fpdf)
 

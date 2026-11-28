@@ -36,7 +36,7 @@ func (c *cellWriter) Apply(width, height float64, config *entity.Config, prop *p
 			bd = border.Full
 		}
 
-		c.fpdf.CellFormat(width, height, "", bd.String(), 0, "C", false, 0, "")
+		c.fpdf.CellFormat(width, height, "", borderString(bd), 0, "C", false, 0, "")
 		return
 	}
 
@@ -45,5 +45,16 @@ func (c *cellWriter) Apply(width, height float64, config *entity.Config, prop *p
 		bd = border.Full
 	}
 
-	c.fpdf.CellFormat(width, height, "", bd.String(), 0, "C", prop.BackgroundColor != nil, 0, "")
+	c.fpdf.CellFormat(width, height, "", borderString(bd), 0, "C", prop.BackgroundColor != nil, 0, "")
+}
+
+// borderString returns the border in gofpdf's notation. A full border is "1", which gofpdf draws
+// as one closed rectangle with joined corners. Named side by side, gofpdf draws four separate
+// lines, and a thick border is left with a notch at each corner.
+func borderString(bd border.Type) string {
+	if bd == border.Full {
+		return "1"
+	}
+
+	return bd.String()
 }
