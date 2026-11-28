@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"image/color/palette"
 	"image/draw"
 	"image/png"
@@ -27,6 +28,10 @@ var (
 	ErrCannotEncodeQRcode     = errors.New("cannot encode qr code")
 	ErrCannotEncodeDataMatrix = errors.New("cannot encode data matrix")
 )
+
+// qrModulePixels is the side, in pixels, of each module of a QR code image. With one pixel per
+// module, a viewer or printer that smooths enlarged images blurs the edges of the modules.
+const qrModulePixels = 10
 
 type Code struct{}
 
@@ -52,7 +57,7 @@ func (c *Code) GenQr(code string) (*entity.Image, error) {
 		return nil, fmt.Errorf("%w: %w", ErrCannotEncodeQRcode, err)
 	}
 
-	return c.getImage(qrCode)
+	return c.encodeImage(scaleModules(qrCode, qrModulePixels))
 }
 
 // GenBar is responsible to generate a barcode byte array.
@@ -90,12 +95,42 @@ func getBarcodeClosure(
 	}
 }
 
-func (c *Code) getImage(img image.Image) (*entity.Image, error) {
-	var buf bytes.Buffer
+// scaleModules draws each module of a two-color code as a square of side by side pixels, with no
+// smoothing, so the edges of the modules stay sharp at any size.
+func scaleModules(code image.Image, side int) *image.Paletted {
+	const dark = 1
 
+	bounds := code.Bounds()
+	dst := image.NewPaletted(image.Rect(0, 0, bounds.Dx()*side, bounds.Dy()*side), color.Palette{color.White, color.Black})
+
+	for y := range bounds.Dy() {
+		for x := range bounds.Dx() {
+			if color.GrayModel.Convert(code.At(bounds.Min.X+x, bounds.Min.Y+y)) != (color.Gray{}) {
+				continue
+			}
+
+			for py := y * side; py < (y+1)*side; py++ {
+				row := dst.Pix[py*dst.Stride+x*side : py*dst.Stride+(x+1)*side]
+				for i := range row {
+					row[i] = dark
+				}
+			}
+		}
+	}
+
+	return dst
+}
+
+func (c *Code) getImage(img image.Image) (*entity.Image, error) {
 	dst := image.NewPaletted(img.Bounds(), palette.Plan9)
 	drawer := draw.Drawer(draw.Src)
 	drawer.Draw(dst, dst.Bounds(), img, img.Bounds().Min)
+
+	return c.encodeImage(dst)
+}
+
+func (c *Code) encodeImage(dst *image.Paletted) (*entity.Image, error) {
+	var buf bytes.Buffer
 
 	err := png.Encode(&buf, dst)
 	if err != nil {
