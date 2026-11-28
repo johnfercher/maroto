@@ -2,6 +2,7 @@ package gofpdf_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/johnfercher/maroto/v2/internal/providers/gofpdf"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/johnfercher/maroto/v2/mocks"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/mock"
 )
 
 func TestNewText(t *testing.T) {
@@ -451,5 +453,111 @@ func TestText_Add(t *testing.T) {
 
 		// Act
 		sut.Add("", cell, textProp)
+	})
+}
+
+// newBreakLineText returns a Text whose font makes every byte one unit wide, the props for the
+// strategy, and the lines it draws.
+func newBreakLineText(t *testing.T, strategy breakline.Strategy, translator func(string) string) (*gofpdf.Text, *props.Text, *[]string) {
+	t.Helper()
+
+	textProp := &props.Text{BreakLineStrategy: strategy}
+	textProp.MakeValid(&props.Font{Family: fontfamily.Arial, Size: 10, Style: fontstyle.Normal})
+
+	font := mocks.NewFont(t)
+	font.EXPECT().SetFont(textProp.Family, textProp.Style, textProp.Size)
+	font.EXPECT().GetHeight(textProp.Family, textProp.Style, textProp.Size).Return(1).Maybe()
+	font.EXPECT().GetColor().Return(&props.Color{}).Maybe()
+	font.EXPECT().SetColor(mock.Anything).Maybe()
+
+	drawn := []string{}
+	pdf := mocks.NewFpdf(t)
+	pdf.EXPECT().UnicodeTranslatorFromDescriptor("").Return(translator)
+	pdf.EXPECT().GetStringWidth(mock.Anything).RunAndReturn(func(s string) float64 {
+		return float64(len(s))
+	})
+	pdf.EXPECT().GetMargins().Return(0, 0, 0, 0).Maybe()
+	pdf.EXPECT().Text(mock.Anything, mock.Anything, mock.Anything).Run(func(_ float64, _ float64, line string) {
+		drawn = append(drawn, line)
+	}).Maybe()
+
+	return gofpdf.NewText(pdf, mocks.NewMath(t), font), textProp, &drawn
+}
+
+func TestText_BreakWordStrategy(t *testing.T) {
+	t.Parallel()
+	identity := func(s string) string { return s }
+
+	t.Run("when the strategy is EmptySpaceStrategy and a word is wider than the column, should keep the word whole", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.EmptySpaceStrategy, identity)
+
+		lines := sut.GetLinesQuantity("ab cdefghi j", textProp, 5)
+		sut.Add("ab cdefghi j", &entity.Cell{Width: 5, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"ab", "cdefghi", "j"}, *drawn)
+	})
+	t.Run("when a word is wider than the column, should cut it where it stops fitting, without a dash", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, identity)
+
+		lines := sut.GetLinesQuantity("aaaaaaaaaa", textProp, 4)
+		sut.Add("aaaaaaaaaa", &entity.Cell{Width: 4, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"aaaa", "aaaa", "aa"}, *drawn)
+	})
+	t.Run("when every word fits the column, should break at the spaces only", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, identity)
+
+		lines := sut.GetLinesQuantity("ab cde fg", textProp, 5)
+		sut.Add("ab cde fg", &entity.Cell{Width: 5, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"ab", "cde", "fg"}, *drawn)
+	})
+	t.Run("when the last piece of a cut word leaves room, should continue the line with the next word", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, identity)
+
+		lines := sut.GetLinesQuantity("ab cdefghi j", textProp, 5)
+		sut.Add("ab cdefghi j", &entity.Cell{Width: 5, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"ab", "cdefg", "hi j"}, *drawn)
+	})
+	t.Run("when the column is narrower than one character, should put one character per line", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, identity)
+
+		lines := sut.GetLinesQuantity("abc", textProp, 0.5)
+		sut.Add("abc", &entity.Cell{Width: 0.5, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"a", "b", "c"}, *drawn)
+	})
+	t.Run("when the text was translated to a single-byte encoding, should keep its bytes", func(t *testing.T) {
+		t.Parallel()
+		// The core fonts draw cp1252, where the letter e with an acute accent is the single byte 0xE9.
+		cp1252 := func(s string) string { return strings.ReplaceAll(s, "é", "\xe9") }
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, cp1252)
+
+		lines := sut.GetLinesQuantity("cafécafé", textProp, 4)
+		sut.Add("cafécafé", &entity.Cell{Width: 4, Height: 10}, textProp)
+
+		assert.Equal(t, 2, lines)
+		assert.Equal(t, []string{"caf\xe9", "caf\xe9"}, *drawn)
+	})
+	t.Run("when the text has characters of more than one byte, should cut between characters", func(t *testing.T) {
+		t.Parallel()
+		sut, textProp, drawn := newBreakLineText(t, breakline.BreakWordStrategy, identity)
+
+		lines := sut.GetLinesQuantity("ééééé", textProp, 4)
+		sut.Add("ééééé", &entity.Cell{Width: 4, Height: 10}, textProp)
+
+		assert.Equal(t, 3, lines)
+		assert.Equal(t, []string{"éé", "éé", "é"}, *drawn)
 	})
 }
