@@ -126,6 +126,26 @@ func (m *Maroto) FitlnCurrentPage(heightNewLine float64) bool {
 	return contentSize+heightNewLine < m.cell.Height
 }
 
+// MeasureRows is responsible for returning the height the rows would take
+// if they were added to the document. The rows are measured by the same
+// provider that draws them, and nothing is added to the document.
+func (m *Maroto) MeasureRows(rows ...core.Row) float64 {
+	return m.getRowsHeight(rows...)
+}
+
+// Fits is responsible for validating whether the rows, if added now, would
+// all stay on the current page. It applies the same rule AddRows applies to
+// decide when a row goes to a new page.
+func (m *Maroto) Fits(rows ...core.Row) bool {
+	return m.fitsFrom(m.currentHeight, rows...)
+}
+
+// FitsNewPage is responsible for validating whether the rows would all fit
+// on one new page, below the header and above the footer.
+func (m *Maroto) FitsNewPage(rows ...core.Row) bool {
+	return m.fitsFrom(m.headerHeight, rows...)
+}
+
 // RegisterHeader is responsible to define a set of rows as a header
 // of the document. The header will appear in every new page of the document.
 // The header cannot occupy an area greater than the useful area of the page,
@@ -208,14 +228,11 @@ func (m *Maroto) addRow(r core.Row) {
 		r.Add(col.New())
 	}
 
-	maxHeight := m.cell.Height
-
 	r.SetConfig(m.config)
 	rowHeight := r.GetHeight(m.provider, &m.cell)
-	sumHeight := rowHeight + m.currentHeight + m.footerHeight
 
 	// Row smaller than the remain space on page
-	if sumHeight <= maxHeight {
+	if m.fitsOnPage(m.currentHeight, rowHeight) {
 		m.currentHeight += rowHeight
 		m.rows = append(m.rows, r)
 		return
@@ -379,6 +396,25 @@ func (m *Maroto) processPage(pages []core.Page) ([]byte, error) {
 	}
 
 	return innerProvider.GenerateBytes()
+}
+
+// fitsOnPage reports whether a row of the given height, added below
+// currentHeight, ends inside the useful area of the page.
+func (m *Maroto) fitsOnPage(currentHeight, rowHeight float64) bool {
+	return rowHeight+currentHeight+m.footerHeight <= m.cell.Height
+}
+
+func (m *Maroto) fitsFrom(currentHeight float64, rows ...core.Row) bool {
+	for _, r := range rows {
+		r.SetConfig(m.config)
+		rowHeight := r.GetHeight(m.provider, &m.cell)
+		if !m.fitsOnPage(currentHeight, rowHeight) {
+			return false
+		}
+		currentHeight += rowHeight
+	}
+
+	return true
 }
 
 func (m *Maroto) getRowsHeight(rows ...core.Row) float64 {

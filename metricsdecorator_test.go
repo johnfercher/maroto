@@ -171,6 +171,51 @@ func TestMetricsDecorator_FitlnCurrentPage(t *testing.T) {
 	assert.False(t, sut.FitlnCurrentPage(20))
 }
 
+func TestMetricsDecorator_MeasureRows(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	r := row.New(10)
+	inner := mocks.NewMaroto(t)
+	inner.EXPECT().MeasureRows(r).Return(10.0)
+
+	sut := maroto.NewMetricsDecorator(inner)
+
+	// Act & Assert
+	assert.Equal(t, 10.0, sut.MeasureRows(r))
+}
+
+func TestMetricsDecorator_Fits(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	fitting := row.New(10)
+	tooTall := row.New(500)
+	inner := mocks.NewMaroto(t)
+	inner.EXPECT().Fits(fitting).Return(true)
+	inner.EXPECT().Fits(tooTall).Return(false)
+
+	sut := maroto.NewMetricsDecorator(inner)
+
+	// Act & Assert
+	assert.True(t, sut.Fits(fitting))
+	assert.False(t, sut.Fits(tooTall))
+}
+
+func TestMetricsDecorator_FitsNewPage(t *testing.T) {
+	t.Parallel()
+	// Arrange
+	fitting := row.New(10)
+	tooTall := row.New(500)
+	inner := mocks.NewMaroto(t)
+	inner.EXPECT().FitsNewPage(fitting).Return(true)
+	inner.EXPECT().FitsNewPage(tooTall).Return(false)
+
+	sut := maroto.NewMetricsDecorator(inner)
+
+	// Act & Assert
+	assert.True(t, sut.FitsNewPage(fitting))
+	assert.False(t, sut.FitsNewPage(tooTall))
+}
+
 func TestMetricsDecorator_GetCurrentConfig(t *testing.T) {
 	t.Parallel()
 	// Arrange

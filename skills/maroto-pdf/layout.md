@@ -215,6 +215,20 @@ func keepTogether(m core.Maroto, titleHeight, firstRowHeight float64, title core
 }
 ```
 
+- **Check rows of unknown height**: `m.Fits(rows...)` reports whether the rows, added now, all
+  stay on the current page, and `m.FitsNewPage(rows...)` whether they fit on one new page at
+  all. Both measure auto rows for you and add nothing to the document. `m.MeasureRows(rows...)`
+  returns the height the rows would take:
+
+```go
+func keepRowsTogether(m core.Maroto, rows ...core.Row) {
+	if !m.Fits(rows...) && m.FitsNewPage(rows...) {
+		m.AddPages(page.New())
+	}
+	m.AddRows(rows...)
+}
+```
+
 - **Explicit pages**: `m.AddPages(page.New().Add(rows...), ...)` closes the current page and
   starts each given page on a new sheet. Pages whose rows exceed one sheet are split
   automatically. Use it for chapters/sections that must start on a new page, or when composing a

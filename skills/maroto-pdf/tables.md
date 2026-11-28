@@ -197,7 +197,8 @@ as two documents and merge them ([generation.md §5](generation.md#5-output-opti
 
 Rows are never split across pages; a row that doesn't fit moves whole to the next page.
 Totals rows are just more rows, so they may land alone on a new page — acceptable in most
-reports; use `m.FitlnCurrentPage(h)` to force the last `n` rows together when it's not.
+reports; use `m.Fits(rows...)` (or `m.FitlnCurrentPage(h)` when the height is known) to force
+the last `n` rows together when it's not.
 
 ### 6. Variable-height cells
 
