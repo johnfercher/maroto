@@ -78,6 +78,40 @@ func ExampleMaroto_FitlnCurrentPage() {
 	// Do things and generate
 }
 
+// ExampleMaroto_MeasureRows demonstrates how to get the height rows would take, without adding them.
+func ExampleMaroto_MeasureRows() {
+	m := maroto.New()
+
+	height := m.MeasureRows(text.NewAutoRow("a text long enough to wrap takes the height of its lines"))
+	_ = height
+
+	// Do things and generate
+}
+
+// ExampleMaroto_Fits demonstrates how to keep a title on the same page as the row that follows it.
+func ExampleMaroto_Fits() {
+	m := maroto.New()
+
+	title := text.NewRow(10, "title")
+	first := text.NewAutoRow("the first row of the content, of any height")
+
+	if !m.Fits(title, first) && m.FitsNewPage(title, first) {
+		m.AddPages(page.New())
+	}
+	m.AddRows(title, first)
+
+	// Do things and generate
+}
+
+// ExampleMaroto_FitsNewPage demonstrates how to check if rows fit on one page at all.
+func ExampleMaroto_FitsNewPage() {
+	m := maroto.New()
+
+	m.FitsNewPage(text.NewRow(10, "title"), text.NewRow(20, "content"))
+
+	// Do things and generate
+}
+
 // ExampleMaroto_FitlnCurrentPage demonstrate how to check if the new line fits on the current page
 func ExampleMaroto_GetCurrentConfig() {
 	m := maroto.New()
