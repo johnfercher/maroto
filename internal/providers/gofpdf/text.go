@@ -80,9 +80,11 @@ func (s *Text) Add(text string, cell *entity.Cell, textProp *props.Text) {
 
 	var lines []string
 
-	if textProp.BreakLineStrategy == breakline.EmptySpaceStrategy {
+	breakWords := textProp.BreakLineStrategy == breakline.BreakWordStrategy
+
+	if textProp.BreakLineStrategy == breakline.EmptySpaceStrategy || breakWords {
 		words := strings.Split(unicodeText, " ")
-		lines = s.getLinesBreakingLineFromSpace(words, width)
+		lines = s.getLinesBreakingLineFromSpace(words, width, breakWords)
 	} else {
 		lines = s.getLinesBreakingLineWithDash(unicodeText, width)
 	}
@@ -109,10 +111,14 @@ func (s *Text) GetLinesQuantity(text string, textProp *props.Text, colWidth floa
 		return len(s.getLinesBreakingLineWithDash(text, colWidth))
 	}
 
-	return len(s.getLinesBreakingLineFromSpace(strings.Split(textTranslated, " "), colWidth))
+	breakWords := textProp.BreakLineStrategy == breakline.BreakWordStrategy
+
+	return len(s.getLinesBreakingLineFromSpace(strings.Split(textTranslated, " "), colWidth, breakWords))
 }
 
-func (s *Text) getLinesBreakingLineFromSpace(words []string, colWidth float64) []string {
+// getLinesBreakingLineFromSpace breaks the words into lines at the spaces. When breakWords is
+// set, a word wider than the column is cut into pieces that fit it.
+func (s *Text) getLinesBreakingLineFromSpace(words []string, colWidth float64, breakWords bool) []string {
 	currentlySize := 0.0
 	lines := []string{}
 
@@ -136,13 +142,44 @@ func (s *Text) getLinesBreakingLineFromSpace(words []string, colWidth float64) [
 			}
 			lines[len(lines)-1] += separator + word
 			currentlySize += width
-		} else {
-			lines = append(lines, word)
-			currentlySize = s.pdf.GetStringWidth(word)
+			continue
 		}
+
+		// The word starts a new line. Under breakWords, a word wider than the column takes
+		// as many lines as it needs.
+		pieces := []string{word}
+		if breakWords {
+			pieces = s.breakWord(word, colWidth)
+		}
+
+		lines = append(lines, pieces...)
+		currentlySize = s.pdf.GetStringWidth(pieces[len(pieces)-1])
 	}
 
 	return lines
+}
+
+// breakWord returns the word whole when it fits the column, or else pieces as wide as the column
+// allows, each at least one character long. It slices the word at character boundaries without
+// re-encoding, so text already translated to a single-byte encoding keeps its bytes.
+func (s *Text) breakWord(word string, colWidth float64) []string {
+	if s.pdf.GetStringWidth(word) <= colWidth {
+		return []string{word}
+	}
+
+	pieces := []string{}
+	start := 0
+	for i := 0; i < len(word); {
+		_, size := utf8.DecodeRuneInString(word[i:])
+		end := i + size
+		if i > start && s.pdf.GetStringWidth(word[start:end]) > colWidth {
+			pieces = append(pieces, word[start:i])
+			start = i
+		}
+		i = end
+	}
+
+	return append(pieces, word[start:])
 }
 
 func (s *Text) getLinesBreakingLineWithDash(words string, colWidth float64) []string {

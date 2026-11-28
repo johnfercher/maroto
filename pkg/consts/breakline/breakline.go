@@ -13,4 +13,9 @@ const (
 	// This strategy is useful for languages that don't use space between words.
 	// To divide the lines, is applied a dash in the end of the line.
 	DashStrategy Strategy = "dash_strategy"
+	// BreakWordStrategy is a break line strategy that breaks lines at spaces, like
+	// EmptySpaceStrategy, and cuts a word wider than the line where it stops fitting.
+	// No dash is added, so no word runs past its column and the text keeps its characters.
+	// This strategy is useful for identifiers, URLs and amounts in narrow columns.
+	BreakWordStrategy Strategy = "break_word_strategy"
 )

@@ -17,7 +17,7 @@ Text can be created as a standalone `Component`, wrapped directly into a `Col`, 
 | `Bottom` | `float64` | `0` | Bottom offset — used by auto rows only (mm) |
 | `Left` | `float64` | `0` | Left margin inside the cell (mm) |
 | `Right` | `float64` | `0` | Right margin inside the cell (mm) |
-| `BreakLineStrategy` | `breakline.Strategy` | `EmptySpaceStrategy` | `EmptySpaceStrategy` breaks on spaces; `DashStrategy` breaks mid-word with a hyphen |
+| `BreakLineStrategy` | `breakline.Strategy` | `EmptySpaceStrategy` | `EmptySpaceStrategy` breaks on spaces; `DashStrategy` breaks mid-word with a hyphen; `BreakWordStrategy` breaks on spaces and cuts a word wider than the column, with no hyphen |
 | `VerticalPadding` | `float64` | `0` | Extra spacing between lines (mm) |
 | `Hyperlink` | `*string` | `nil` | URL — makes the text a clickable link (rendered in blue) |
 
