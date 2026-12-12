@@ -67,8 +67,10 @@ if [[ "$CURRENT_BRANCH" == "$DEFAULT_BRANCH" && "$LOCAL_SHA" != "$REMOTE_SHA" ]]
   exit 1
 fi
 
-# Current version = latest SemVer git tag (source of truth for releases).
-CURRENT_VERSION="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+# Current version = latest stable SemVer release tag (source of truth for
+# releases). Prereleases such as v2.5.0-rc.1 sort above the newest stable tag,
+# so they are filtered out here instead of being picked and rejected below.
+CURRENT_VERSION="$(git tag --list 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n1 || true)"
 if [[ -z "$CURRENT_VERSION" ]]; then
   echo "No existing vMAJOR.MINOR.PATCH tag found." >&2
   exit 1
