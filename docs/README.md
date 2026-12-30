@@ -2,7 +2,6 @@
 
 [![GoDoc](https://godoc.org/github.com/johnfercher/maroto?status.svg)](https://pkg.go.dev/github.com/johnfercher/maroto/v2)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go#template-engines) 
-[![Go Report Card](https://goreportcard.com/badge/github.com/johnfercher/maroto)](https://goreportcard.com/report/github.com/johnfercher/maroto)
 [![CI](https://github.com/johnfercher/maroto/actions/workflows/goci.yml/badge.svg)](https://github.com/johnfercher/maroto/actions/workflows/goci.yml)
 [![Lint](https://github.com/johnfercher/maroto/actions/workflows/golangci-lint.yml/badge.svg)](https://github.com/johnfercher/maroto/actions/workflows/golangci-lint.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/johnfercher/maroto)](https://codecov.io/gh/johnfercher/maroto)
@@ -11,12 +10,12 @@
 
 ### News :new:
 
-#### 1. Maroto`v2.4.0`is here! Try out:
+#### 1. Maroto`v2.4.4`is here! Try out:
 
 * Installation with`go get`:
 
 ```bash
-go get github.com/johnfercher/maroto/v2@v2.4.0
+go get github.com/johnfercher/maroto/v2@v2.4.4
 ```
 
 The public API was completely redesigned with the aim of enhancing the 
@@ -103,6 +102,13 @@ In maroto`v2`, it is possible to write unit tests by analyzing the **components 
 writing of unit tests, we created a dedicated test package.
 
 For an example, refer to [this link](v2/features/unittests?id=unit-testing).
+
+## Agent Skills
+Maroto ships [skills](v2/skills?id=agent-skills): Markdown instruction files under
+[`skills/`](https://github.com/johnfercher/maroto/tree/master/skills) that teach an LLM or coding
+agent (Claude, Copilot, Cursor, …) how to generate PDFs with maroto — setup, config, grid layout,
+components, tables and testing, with every default and every pitfall spelled out. Copy the folder
+into your project and point your agent at `skills/maroto-pdf/generation.md`.
 
 ## Built-in Metrics
 This new version of maroto introduces an **optional decorator** that provides metrics for nearly all operations 

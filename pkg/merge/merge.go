@@ -3,11 +3,13 @@ package merge
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 
 	"github.com/pdfcpu/pdfcpu/pkg/api"
+	"github.com/pdfcpu/pdfcpu/pkg/pdfcpu/model"
 )
 
 var ErrCannotMergePDFs = errors.New("cannot merge PDFs")
@@ -30,9 +32,9 @@ func Bytes(pdfs ...[]byte) ([]byte, error) {
 }
 
 func mergePdfs(readers []io.ReadSeeker, writer io.Writer, dividerPage bool) error {
-	conf := api.LoadConfiguration()
+	conf := model.NewDefaultConfiguration()
 	conf.WriteXRefStream = false
-	err := api.MergeRaw(readers, writer, dividerPage, conf)
+	err := api.MergeRaw(context.Background(), readers, writer, dividerPage, conf)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrCannotMergePDFs, err)
 	}
